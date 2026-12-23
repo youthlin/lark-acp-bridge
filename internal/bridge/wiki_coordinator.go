@@ -377,6 +377,7 @@ func wikiCompanionPrompt(workspace, tracePath string, job wikiJob) string {
 		"",
 		"你是当前 bot workspace 的伴生知识维护会话。",
 		"先完整阅读 `" + workspace + "/skills/wiki/SKILL.md`，再按其中流程执行。",
+		"修改 knowledge 文件前先阅读 `" + workspace + "/knowledge/AGENTS.md`；新增或修改技能前先阅读 `" + workspace + "/skills/AGENTS.md`。",
 		"",
 		"本次只处理下面这个已冻结的 trace 区间：",
 		"- source session: " + job.SourceSessionID,

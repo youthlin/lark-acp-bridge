@@ -57,6 +57,39 @@ func TestCreateAgentScheduledTaskPersistsBoundSessionLimits(t *testing.T) {
 	}
 }
 
+func TestPromptWithOptionsDoesNotInjectAgentScheduledTaskTool(t *testing.T) {
+	workspace := t.TempDir()
+	store := NewSessionStore(workspaceLocalPath(workspace, "sessions.json"))
+	cfg := config.Config{
+		AgentList: []config.NamedAgentConfig{{Name: "traex", AgentConfig: config.AgentConfig{Command: "traex"}}},
+		Bots: []config.BotConfig{{
+			ID: "bot-a", Workspace: workspace, OwnerOpenIDs: []string{"ou_owner"},
+		}},
+	}
+	svc := NewService(cfg, store).WithConfigPath(t.TempDir() + "/config.json")
+	rt := &fakeRuntime{promptReply: "好的"}
+	svc.setRuntime(rt)
+	key := imSessionKey("bot-a", "oc_chat", "")
+	session := Session{Key: key, AgentName: "traex", ACPSessionID: "acp-session-1", Cwd: workspace, Workspace: workspace}
+	if err := store.Upsert(session); err != nil {
+		t.Fatalf("Upsert(session) error = %v", err)
+	}
+	msg := feishu.Message{BotID: "bot-a", ChatID: "oc_chat", ChatType: "p2p", MessageID: "om_msg", SenderID: "ou_owner"}
+
+	if _, err := svc.promptWithOptions(context.Background(), msg, "你好", promptSessionOptions{SkipPostPromptWork: true}); err != nil {
+		t.Fatalf("promptWithOptions() error = %v", err)
+	}
+	if len(rt.promptCalls) != 1 {
+		t.Fatalf("promptCalls = %d, want one prompt", len(rt.promptCalls))
+	}
+	prompt := rt.promptCalls[0].Text
+	for _, notWant := range []string{"## Bridge Scheduled Task Tool", "task create --stdin", `"capability":`} {
+		if strings.Contains(prompt, notWant) {
+			t.Fatalf("prompt contains %q; agent task tool should not be injected: %s", notWant, prompt)
+		}
+	}
+}
+
 func TestCreateAgentScheduledTaskRequiresBoundedLifetime(t *testing.T) {
 	workspace := t.TempDir()
 	store := NewSessionStore(workspaceLocalPath(workspace, "sessions.json"))

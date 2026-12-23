@@ -844,7 +844,7 @@ func TestHandleFeishuMessageBootstrappedWorkspaceAllowsNewSession(t *testing.T) 
 		t.Fatalf("promptCalls = %+v, want workspace context prompt on next message", rt.promptCalls)
 	}
 	contextPrompt := rt.promptCalls[0].Text
-	for _, want := range []string{"Workspace Context", "SOUL.md", "名字：小助手", "MEMORY.md", "偏好：中文回复", "knowledge/core.md", "repo-workflow", "skills/wiki/SKILL.md"} {
+	for _, want := range []string{"Workspace Context", "SOUL.md", "名字：小助手", "MEMORY.md", "偏好：中文回复", "knowledge/core.md", "repo-workflow", "skills/core.md"} {
 		if !strings.Contains(contextPrompt, want) {
 			t.Fatalf("workspace context prompt = %q, want %q", contextPrompt, want)
 		}

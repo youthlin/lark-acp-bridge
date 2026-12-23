@@ -496,6 +496,44 @@ func TestWorkspaceContextPromptTruncatesLargeFiles(t *testing.T) {
 	}
 }
 
+func TestWorkspaceContextPromptOmitsKnowledgeAndSkillMaintenanceGuides(t *testing.T) {
+	workspace := t.TempDir()
+	files := map[string]string{
+		filepath.Join("knowledge", "AGENTS.md"):     "KNOWLEDGE_AGENTS_SHOULD_NOT_INJECT",
+		filepath.Join("knowledge", "index.md"):      "KNOWLEDGE_INDEX_SHOULD_NOT_INJECT",
+		filepath.Join("skills", "AGENTS.md"):        "SKILLS_AGENTS_SHOULD_NOT_INJECT",
+		filepath.Join("skills", "wiki", "SKILL.md"): "WIKI_SKILL_SHOULD_NOT_INJECT",
+		filepath.Join("knowledge", "core.md"):       "KNOWLEDGE_CORE_SHOULD_INJECT",
+		filepath.Join("skills", "core.md"):          "SKILLS_CORE_SHOULD_INJECT",
+	}
+	for name, content := range files {
+		path := filepath.Join(workspace, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatalf("MkdirAll(%s) error = %v", filepath.Dir(name), err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatalf("WriteFile(%s) error = %v", name, err)
+		}
+	}
+
+	prompt := workspaceContextPrompt(workspace)
+	for _, want := range []string{"KNOWLEDGE_CORE_SHOULD_INJECT", "SKILLS_CORE_SHOULD_INJECT"} {
+		if !strings.Contains(prompt, want) {
+			t.Fatalf("prompt = %q, want %q", prompt, want)
+		}
+	}
+	for _, notWant := range []string{
+		"KNOWLEDGE_AGENTS_SHOULD_NOT_INJECT",
+		"KNOWLEDGE_INDEX_SHOULD_NOT_INJECT",
+		"SKILLS_AGENTS_SHOULD_NOT_INJECT",
+		"WIKI_SKILL_SHOULD_NOT_INJECT",
+	} {
+		if strings.Contains(prompt, notWant) {
+			t.Fatalf("prompt = %q, should not contain %q", prompt, notWant)
+		}
+	}
+}
+
 func TestWorkspacePromptForSessionInjectsWorkspaceContextAndMemoryPolicyTogether(t *testing.T) {
 	workspace := t.TempDir()
 	if err := os.WriteFile(filepath.Join(workspace, "MEMORY.md"), []byte("# MEMORY\n\n偏好：中文回复\n"), 0o644); err != nil {

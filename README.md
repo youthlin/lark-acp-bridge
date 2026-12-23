@@ -149,11 +149,11 @@ $BOT_WORKSPACE/skills/wiki/SKILL.md
 - 需要长期记住的用户信息、偏好或常用上下文。
 - 是否有需要沉淀到知识库的领域知识、项目经验或常用流程。
 
-首次生成 workspace 时，bridge 会额外创建 `Bootstrap.md`，其中写明一次性初始化引导提示词。每条普通 prompt 都会拼接当前 workspace 的引导、长期记忆、知识入口和技能入口；只要 `Bootstrap.md` 还存在，它就会作为普通 workspace 文件被注入给 ACP agent，让 agent 先向用户提问并完成初始化。
+首次生成 workspace 时，bridge 会额外创建 `Bootstrap.md`，其中写明一次性初始化引导提示词。需要 workspace 初始化上下文的普通 prompt（通常是新 ACP session 的首轮，也可能在内置文件升级后重置）会拼接当前 workspace 的引导、长期记忆、知识入口和技能入口；只要 `Bootstrap.md` 还存在，它就会作为普通 workspace 文件被注入给 ACP agent，让 agent 先向用户提问并完成初始化。
 
-用户回答后，由 ACP agent 使用自身可用的本地文件工具写入 L0/L1/L2 相关文件，然后删除 `Bootstrap.md`。`Bootstrap.md` 不存在后，后续 prompt 自然只会注入根目录记忆、`knowledge/` 入口、wiki skill 和记忆策略。若已经手动写好了文件，也可以在本地直接删除 `Bootstrap.md`。
+普通会话全文注入的文件仅包括 `SOUL.md`、`MEMORY.md`、根 `AGENTS.md`、`TOOLS.md`、`knowledge/core.md`、`skills/core.md` 以及仍存在的 `Bootstrap.md`。`knowledge/AGENTS.md`、`knowledge/index.md`、`skills/AGENTS.md` 和 `skills/wiki/SKILL.md` 不随普通会话注入；知识沉淀和 `/wiki lint` 会按任务提示按需读取维护规范与索引。用户回答后，由 ACP agent 使用自身可用的本地文件工具写入 L0/L1/L2 相关文件，然后删除 `Bootstrap.md`。若已经手动写好了文件，也可以在本地直接删除 `Bootstrap.md`。
 
-每条普通 prompt 还会注入 workspace 记忆策略：用户要求“记住”、沉淀经验或总结可复用流程时，ACP agent 应先读取相关 workspace 文件，再用可用的本地文件工具合并写回。L1 写入时，`knowledge/core.md` 只保留主题级入口摘要，同一主题的新经验应合并进对应主题文件；新增、删除或重命名知识/技能文件后必须同步 `knowledge/index.md`，并在 `knowledge/log.md` 末尾追加 `[YYYY-MM-DD] 操作 文件 摘要`。命中 `skills/core.md` 中的技能名、说明或 trigger 时，agent 应先读取对应的 `skills/<skill-name>/SKILL.md` 再执行。bridge 会在 workspace ensure 路径自动补齐内置技能并升级托管 wiki policy，`/wiki upgrade` 主要用于手动修复或重跑升级。
+首次 workspace prompt 还会注入 workspace 记忆策略：用户要求“记住”、沉淀经验或总结可复用流程时，ACP agent 应先读取相关 workspace 文件，再用可用的本地文件工具合并写回。L1 写入时，`knowledge/core.md` 只保留主题级入口摘要，同一主题的新经验应合并进对应主题文件；新增、删除或重命名知识/技能文件后必须同步 `knowledge/index.md`，并在 `knowledge/log.md` 末尾追加 `[YYYY-MM-DD] 操作 文件 摘要`。命中 `skills/core.md` 中的技能名、说明或 trigger 时，agent 应先读取对应的 `skills/<skill-name>/SKILL.md` 再执行。bridge 会在 workspace ensure 路径自动补齐内置技能并升级托管 wiki policy，`/wiki upgrade` 主要用于手动修复或重跑升级。
 
 自动知识沉淀默认开启。每次 bot 的普通消息完整结束并把 `turn_result` 或 `error` 写入本地 trace 后，bridge 会更新 workspace 级 Wiki coordinator；默认静默 5 分钟后，由按 agent 复用的独立 `wiki-companion` ACP session 读取冻结的 trace `seq` 区间，并按 `skills/wiki/SKILL.md` 更新 L0/L1/L2 文件。原用户 ACP session 不会收到 wiki prompt，新消息和 `/new` 也不会取消或搬运 companion job。任务成功（包括输出 `NoReply`）后才推进 `.local/wiki/state.json` 的消费游标，失败不推进并有限重试；同一 workspace 同时只执行一个知识写任务。升级后首次新轮次以前的旧 trace 自动作为基线，不会突然回灌历史。
 
@@ -341,7 +341,7 @@ github.com/larksuite/oapi-sdk-go/v3
 - `/meeting on|off|status`、`/meeting trace on|off`：仅 bot owner 可用。管理静默会议助手和会议整理过程展示；`/meeting trace on` 会把当前聊天设为过程卡片目的地，`off` 只拒绝新邀请，不中断正在整理的会议。纪要卡片固定私聊发送给 `meeting.recipient_open_id`，未配置且只有一个 owner 时自动使用该 owner。
 - `/queue <prompt>`：把提示词暂存到当前会话的内存队列，不打断正在运行的用户任务；当前任务自然结束后按 FIFO 顺序逐条执行，结果会主动回复到原消息上下文。当前没有运行任务时会立即异步执行队列内容。
 - `/schedule add <spec> <prompt>`、`/schedule once <时间> <prompt>`、`/schedule list|status|run|edit|pause|resume|delete`：管理持久化定时任务。普通 `/schedule` 任务每个 run 使用独立 ACP session；`spec` 支持 `@every <duration>` 或 5 段 cron。
-- owner 在普通对话中明确要求 agent 创建周期任务时，bridge 会向当前 turn 提供短期 capability 和 `lark-acp-bridge task create --stdin` 工具说明。agent 创建的任务绑定当前 ACP session，触发时作为新的 user turn 进入同一 session 的 FIFO 队列，不使用 steering；如果用户已用 `/new` 等方式切换当前 ACP session，旧绑定任务会失败而不会写入新会话。agent 任务必须配置 `max_runs` 或 RFC3339 `expires_at`，也可配置单轮 `run_timeout`；达到执行次数或截止时间后自动停用。控制 CLI 只连接运行中 bridge 的本机回环端点，不直接修改 `scheduled_tasks.json`。
+- 绑定当前 ACP session 的 agent 任务执行与控制接口保留，但当前不会在普通对话中自动注入创建任务的 capability 和 CLI 说明；需要创建或管理定时任务时使用 `/schedule`。此类绑定任务触发时作为新的 user turn 进入同一 session 的 FIFO 队列，不使用 steering；如果用户已用 `/new` 等方式切换当前 ACP session，旧绑定任务会失败而不会写入新会话。agent 任务必须配置 `max_runs` 或 RFC3339 `expires_at`，也可配置单轮 `run_timeout`；达到执行次数或截止时间后自动停用。控制 CLI 只连接运行中 bridge 的本机回环端点，不直接修改 `scheduled_tasks.json`。
 - `/stop`：停止当前会话正在运行的普通 prompt。支持同一 turn 补充消息的 ACP server（例如 TraeX）会把运行中收到的普通消息追加到当前 turn，显式停止时请使用该命令。
 - `/cmds`：查看当前 ACP server 上报的 slash commands。
 - `/cmds /command [args]`：把 ACP slash command 原样发送到当前 ACP session，通过 `session/prompt` 执行。

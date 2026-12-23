@@ -193,6 +193,8 @@ func TestWikiReflectionPromptRequestsAuditSummary(t *testing.T) {
 	prompt := wikiReflectionPrompt("/workspace")
 	for _, want := range []string{
 		"/workspace/skills/wiki/SKILL.md",
+		"/workspace/knowledge/AGENTS.md",
+		"/workspace/skills/AGENTS.md",
 		"**changed:** yes",
 		"**files:**",
 		"**summary:**",

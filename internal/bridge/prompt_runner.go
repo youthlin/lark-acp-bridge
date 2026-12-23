@@ -226,11 +226,13 @@ func (s *Service) promptWithOptions(ctx context.Context, msg feishu.Message, tex
 	if opts.TitleTextSet {
 		prepared.titleText = redactSensitiveValuesForDisplay(opts.TitleText)
 	}
-	capability, taskToolPrompt := s.issueAgentTaskCapability(msg, prepared.session)
-	if capability != "" {
-		defer s.revokeAgentTaskCapability(capability)
-		prepared.text = strings.Join([]string{taskToolPrompt, "", prepared.text}, "\n")
-	}
+	// 暂不在每轮对话中注入 agent 定时任务 capability 和使用说明。
+	// 斜杠命令 /schedule 与已创建任务的执行链路不受影响。
+	// capability, taskToolPrompt := s.issueAgentTaskCapability(msg, prepared.session)
+	// if capability != "" {
+	// 	defer s.revokeAgentTaskCapability(capability)
+	// 	prepared.text = strings.Join([]string{taskToolPrompt, "", prepared.text}, "\n")
+	// }
 	opts.TextWrapped = prepared.textWrapped
 	return s.promptSession(ctx, msg, prepared.session, prepared.agent, prepared.text, prepared.titleText, opts)
 }

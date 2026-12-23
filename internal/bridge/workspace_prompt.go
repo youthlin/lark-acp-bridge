@@ -22,12 +22,8 @@ func workspaceContextPrompt(workspace string) string {
 		"MEMORY.md",
 		"AGENTS.md",
 		"TOOLS.md",
-		filepath.Join("knowledge", "AGENTS.md"),
 		filepath.Join("knowledge", "core.md"),
-		filepath.Join("knowledge", "index.md"),
-		filepath.Join("skills", "AGENTS.md"),
 		filepath.Join("skills", "core.md"),
-		filepath.Join("skills", "wiki", "SKILL.md"),
 	}
 	var fileSections []string
 	for _, name := range files {
