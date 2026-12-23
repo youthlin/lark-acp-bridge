@@ -1,6 +1,7 @@
 package bridge
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -329,6 +330,61 @@ func currentModelDisplay(session Session) string {
 		return strings.TrimSpace(session.Models.CurrentModelID)
 	}
 	return ""
+}
+
+// currentModelDisplayName 返回适合展示的模型名称。
+// 结构化路由显示为“提供方/模型名称”；模型切换、恢复和匹配仍使用 currentModelDisplay。
+func currentModelDisplayName(session Session) string {
+	current := currentModelDisplay(session)
+	if current == "" {
+		return ""
+	}
+	provider, structured := parseStructuredModelValue(current)
+	modelName := ""
+	if modelOpt, ok := findModelConfigOption(session); ok {
+		for _, option := range flattenConfigOptionValues(modelOpt.Options) {
+			if option.Value != current {
+				continue
+			}
+			modelName = strings.TrimSpace(option.Name)
+			break
+		}
+	}
+	if modelName == "" && session.Models != nil {
+		for _, model := range session.Models.AvailableModels {
+			if model.ModelID == current {
+				modelName = strings.TrimSpace(model.Name)
+				break
+			}
+		}
+	}
+	if structured {
+		if modelName == "" {
+			// 第二段通常是 endpoint 等不透明 ID，没有展示名时不要退回该 ID。
+			modelName = "未知模型"
+		}
+		if provider != "" {
+			return provider + "/" + modelName
+		}
+		return modelName
+	}
+	if modelName != "" {
+		return modelName
+	}
+	return current
+}
+
+// parseStructuredModelValue 识别 DSH 等 agent 使用的 [provider, model] 不透明值。
+func parseStructuredModelValue(value string) (provider string, ok bool) {
+	value = strings.TrimSpace(value)
+	if !strings.HasPrefix(value, "[") {
+		return "", false
+	}
+	var parts []string
+	if err := json.Unmarshal([]byte(value), &parts); err != nil || len(parts) != 2 {
+		return "", false
+	}
+	return strings.TrimSpace(parts[0]), true
 }
 
 func findConfigOption(session Session, id string) (acp.SessionConfigOption, bool) {

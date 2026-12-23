@@ -453,6 +453,7 @@ func (s *Service) runUserPromptWithOptionsDetailed(ctx context.Context, msg feis
 	if !opts.silentPrompt {
 		delayed := s.shouldDelayAtAutoProgress(msg)
 		stream := newPromptCardStreamWithStatusPrefix(ctx, msg, session, s.chatConfigForMessage(msg), "", s.streamCardStarterForMessage(msg))
+		stream.setSessionStore(s.storeForMessage(msg))
 		if delayed {
 			stream.delayCardCreation()
 		}
@@ -488,6 +489,7 @@ func (s *Service) promptRuntimeWithProgressRaw(ctx context.Context, msg feishu.M
 func (s *Service) promptRuntimeWithProgressRawStatusPrefix(ctx context.Context, msg feishu.Message, session Session, agent config.AgentConfig, text string, statusPrefix string) promptRuntimeResult {
 	delayed := s.shouldDelayAtAutoProgress(msg)
 	stream := newPromptCardStreamWithStatusPrefix(ctx, msg, session, s.chatConfigForMessage(msg), statusPrefix, s.streamCardStarterForMessage(msg))
+	stream.setSessionStore(s.storeForMessage(msg))
 	if delayed {
 		stream.delayCardCreation()
 	}

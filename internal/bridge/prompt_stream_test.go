@@ -2,6 +2,7 @@ package bridge
 
 import (
 	"context"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -90,14 +91,114 @@ func TestPromptCardStreamSetsProcessTitleFromSessionAgentAndModel(t *testing.T) 
 		AgentName:    "traex",
 		ACPSessionID: "acp-session-1",
 		ConfigOptions: []acp.SessionConfigOption{
-			{ID: "model", Category: "model", CurrentValue: "gpt-5.5"},
+			{ID: "model", Category: "model", CurrentValue: "gpt-5.5", Options: []acp.SessionConfigOptionValue{
+				{Value: "gpt-5.5", Name: "GPT-5.5"},
+			}},
 		},
 	}, ChatConfig{}, starter)
 
 	stream.updateText("hello")
 
-	if gotTitle != "执行过程(traex gpt-5.5)" {
+	if gotTitle != "执行过程(traex GPT-5.5)" {
 		t.Fatalf("process title = %q, want agent and model", gotTitle)
+	}
+}
+
+func TestPromptCardStreamUsesLatestModelOptionsFromStore(t *testing.T) {
+	key := normalizeSessionKey(imSessionKey("bot-a", "oc_private", ""))
+	store := NewSessionStore(filepath.Join(t.TempDir(), "sessions.json"))
+	stored := Session{
+		Key:          key,
+		AgentName:    "dsh",
+		ACPSessionID: "acp-session-1",
+		ConfigOptions: []acp.SessionConfigOption{
+			{
+				ID:           "model",
+				Category:     "model",
+				CurrentValue: `["provider1","ep-model"]`,
+				Options: []acp.SessionConfigOptionValue{
+					{
+						Group: "provider1",
+						Options: []acp.SessionConfigOptionValue{
+							{Value: `["provider1","ep-model"]`, Name: "evo"},
+						},
+					},
+				},
+			},
+		},
+	}
+	if err := store.Upsert(stored); err != nil {
+		t.Fatalf("Upsert() error = %v", err)
+	}
+
+	var gotTitle string
+	starter := streamCardStarterFunc(func(ctx context.Context, msg feishu.Message, options feishu.StreamCardOptions) (feishu.StreamCard, error) {
+		gotTitle = options.ProcessTitle
+		return &fakeStreamCard{}, nil
+	})
+	stream := newPromptCardStream(context.Background(), feishu.Message{}, Session{
+		Key:          key,
+		AgentName:    "dsh",
+		ACPSessionID: "acp-session-1",
+		ConfigOptions: []acp.SessionConfigOption{
+			{ID: "model", Category: "model", CurrentValue: `["provider1","ep-model"]`},
+		},
+	}, ChatConfig{}, starter)
+	stream.setSessionStore(store)
+
+	stream.updateText("hello")
+
+	if gotTitle != "执行过程(dsh provider1/evo)" {
+		t.Fatalf("process title = %q, want provider and latest model display name", gotTitle)
+	}
+}
+
+func TestCurrentModelDisplayNameUsesProviderAndName(t *testing.T) {
+	tests := []struct {
+		name    string
+		session Session
+		want    string
+	}{
+		{
+			name: "structured route and grouped option name",
+			session: Session{ConfigOptions: []acp.SessionConfigOption{{
+				ID:           "model",
+				Category:     "model",
+				CurrentValue: `["provider1","ep-model"]`,
+				Options: []acp.SessionConfigOptionValue{{
+					Group: "provider1",
+					Name:  "Provider One",
+					Options: []acp.SessionConfigOptionValue{
+						{Value: `["provider1","ep-model"]`, Name: "evo"},
+					},
+				}},
+			}}},
+			want: "provider1/evo",
+		},
+		{
+			name: "structured route without display name hides opaque model id",
+			session: Session{ConfigOptions: []acp.SessionConfigOption{{
+				ID: "model", CurrentValue: `["provider1","ep-model"]`,
+			}}},
+			want: "provider1/未知模型",
+		},
+		{
+			name: "legacy model state name",
+			session: Session{Models: &acp.SessionModelState{
+				CurrentModelID: "gpt-5.5",
+				AvailableModels: []acp.SessionModel{
+					{ModelID: "gpt-5.5", Name: "GPT-5.5"},
+				},
+			}},
+			want: "GPT-5.5",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := currentModelDisplayName(tt.session); got != tt.want {
+				t.Fatalf("currentModelDisplayName() = %q, want %q", got, tt.want)
+			}
+		})
 	}
 }
 

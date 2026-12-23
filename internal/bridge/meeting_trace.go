@@ -107,6 +107,7 @@ func (s *meetingTraceSink) ensureStream(ctx context.Context, result TriggerResul
 	}
 	message := s.traceMessage(result.Session.Key)
 	stream := newPromptCardStream(ctx, message, session, s.show, streamCardStarterFunc(s.starter))
+	stream.setSessionStore(s.store)
 	stream.setProcessMessageID(result.Request.TraceMessageID)
 	stream.setInitialMeta(s.streamCardMetaWithTitle(meetingTraceCardRunning))
 	card := stream.ensureCardWithContext(ctx)

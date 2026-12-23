@@ -12,11 +12,12 @@ import (
 )
 
 type promptCardStream struct {
-	ctx     context.Context
-	msg     feishu.Message
-	session Session
-	starter streamCardStarter
-	options feishu.StreamCardOptions
+	ctx          context.Context
+	msg          feishu.Message
+	session      Session
+	sessionStore *SessionStore
+	starter      streamCardStarter
+	options      feishu.StreamCardOptions
 	// trace 中记录的消息 id, 不等同于飞书消息id(om_xxx), (非im消息会按规则生成)
 	processMessageID string
 
@@ -85,6 +86,12 @@ func (s *promptCardStream) setProcessMessageID(messageID string) {
 		return
 	}
 	s.processMessageID = strings.TrimSpace(messageID)
+}
+
+func (s *promptCardStream) setSessionStore(store *SessionStore) {
+	if s != nil {
+		s.sessionStore = store
+	}
 }
 
 func (s *promptCardStream) setSessionWithContext(ctx context.Context, session Session) {
@@ -961,6 +968,7 @@ func (s *promptCardStream) refreshPromptStatusWithContext(ctx context.Context, c
 }
 
 func (s *promptCardStream) ensureCardWithContext(ctx context.Context) feishu.StreamCard {
+	s.refreshSessionModelOptions()
 	s.mu.Lock()
 	for {
 		if s.card != nil {
@@ -1038,12 +1046,38 @@ func (s *promptCardStream) ensureCardWithContext(ctx context.Context) feishu.Str
 	return s.card
 }
 
+// refreshSessionModelOptions 在卡片首次创建前读取 runtime 最新上报的模型选项。
+// session 局部变量可能仍只含持久化的当前模型 ID，尤其是在恢复 ACP runtime 后。
+func (s *promptCardStream) refreshSessionModelOptions() {
+	if s.sessionStore == nil {
+		return
+	}
+	s.mu.Lock()
+	key := s.session.Key
+	sessionID := s.session.ACPSessionID
+	creating, started := s.creating, s.started
+	s.mu.Unlock()
+	if creating || started || !key.Valid() || sessionID == "" {
+		return
+	}
+	latest, ok := s.sessionStore.Get(key)
+	if !ok || latest.ACPSessionID != sessionID {
+		return
+	}
+	s.mu.Lock()
+	if !s.creating && !s.started {
+		s.session.ConfigOptions = latest.ConfigOptions
+		s.session.Models = latest.Models
+	}
+	s.mu.Unlock()
+}
+
 func promptStreamProcessTitle(session Session) string {
 	parts := []string{}
 	if agentName := strings.TrimSpace(session.AgentName); agentName != "" {
 		parts = append(parts, agentName)
 	}
-	if model := strings.TrimSpace(currentModelDisplay(session)); model != "" {
+	if model := strings.TrimSpace(currentModelDisplayName(session)); model != "" {
 		parts = append(parts, model)
 	}
 	if len(parts) == 0 {

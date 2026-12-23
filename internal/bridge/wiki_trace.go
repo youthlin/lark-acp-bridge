@@ -176,6 +176,7 @@ func (o *wikiTraceObserver) ensureStream(ctx context.Context) *promptCardStream 
 		return nil
 	}
 	stream := newPromptCardStream(ctx, o.message, o.streamSession, o.show, streamCardStarterFunc(o.starter))
+	stream.setSessionStore(o.store)
 	stream.setProcessMessageID(o.traceMessageID)
 	stream.setInitialMeta(o.streamCardMeta(wikiTraceCardRunning))
 	card := stream.ensureCardWithContext(ctx)
