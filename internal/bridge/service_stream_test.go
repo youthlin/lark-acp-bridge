@@ -387,7 +387,7 @@ func TestHandleFeishuMessageForwardsPromptProgress(t *testing.T) {
 	}
 	if got := card.processUpdatesSnapshot(); len(got) != 2 ||
 		got[0] != "sid: acp-session-1\nmsg: om\\_msg\n\n💬 收到。现在开始。" ||
-		got[1] != "sid: acp-session-1\nmsg: om\\_msg\n\n💬 收到。现在开始。\n⏳ exec\\_command" {
+		got[1] != "sid: acp-session-1\nmsg: om\\_msg\n\n💬 收到。现在开始。\n\n⏳ exec\\_command" {
 		t.Fatalf("processUpdates = %+v, want immediate tool update without default thought display", got)
 	}
 	if !card.isClosed() {
@@ -1681,7 +1681,9 @@ func TestHandleFeishuMessageSeparatesPlanAndFollowingProcessRows(t *testing.T) {
 		"📌 计划",
 		"• ✅ 确认依赖和实体定义",
 		"• 🔄 梳理仓库 Mongo 约定",
+		"",
 		"✅ go test ./...",
+		"",
 		"💬 继续读取实体定义",
 	}, "\n")
 	if got[len(got)-1] != want {
