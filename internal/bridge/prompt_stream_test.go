@@ -260,7 +260,7 @@ func TestPromptCardStreamThrottlesProcessUpdatesUntilClose(t *testing.T) {
 		t.Fatalf("processUpdates = %+v, want second process update throttled", got)
 	}
 	stream.close()
-	if got := cards[0].processUpdatesSnapshot(); len(got) != 2 || got[1] != "sid: acp-session-1\nmsg: om\\_msg\n\none\n\ntwo" {
+	if got := cards[0].processUpdatesSnapshot(); len(got) != 2 || got[1] != "sid: acp-session-1\nmsg: om\\_msg\n\none\ntwo" {
 		t.Fatalf("processUpdates = %+v, want pending process flushed on close", got)
 	}
 }
@@ -338,18 +338,18 @@ func TestPromptProcessUpdateThrottlerBoundaries(t *testing.T) {
 	}
 }
 
-func TestProcessPanelTextSeparatesEntriesFromPlanListAndEachOther(t *testing.T) {
+func TestProcessPanelTextKeepsRowsAdjacentExceptAfterPlanList(t *testing.T) {
 	got := processPanelText([]string{
 		"📌 计划\n• ✅ 读取现有实现\n• 🔄 修复展示",
 		"✅ go test ./...",
 		"💬 继续处理",
 	})
-	want := "📌 计划\n• ✅ 读取现有实现\n• 🔄 修复展示\n\n✅ go test ./...\n\n💬 继续处理"
+	want := "📌 计划\n• ✅ 读取现有实现\n• 🔄 修复展示\n\n✅ go test ./...\n💬 继续处理"
 	if got != want {
 		t.Fatalf("processPanelText() = %q, want %q", got, want)
 	}
-	if got := processPanelText([]string{"✅ one\n", "💬 two\r\n"}); got != "✅ one\n\n💬 two" {
-		t.Fatalf("processPanelText() with trailing newlines = %q, want one blank separator", got)
+	if got := processPanelText([]string{"✅ one\n", "💬 two\r\n"}); got != "✅ one\n💬 two" {
+		t.Fatalf("processPanelText() with trailing newlines = %q, want one newline separator", got)
 	}
 }
 

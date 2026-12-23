@@ -756,12 +756,33 @@ func (s *promptCardStream) updateProcessStreamText(class promptProcessClass, tex
 
 func processPanelText(entries []string) string {
 	// 单换行可能被 Markdown 当成软换行；计划列表后的普通行还可能并入最后一个列表项。
-	// 条目之间用空行分隔，确保工具和过程消息从新段落开始；计划内部仍保留列表换行。
+	// 普通条目之间只保留一个换行，仅在列表结束后用空行终止列表，避免产生额外空白段。
 	trimmed := make([]string, len(entries))
 	for i, entry := range entries {
 		trimmed[i] = strings.TrimRight(entry, "\r\n")
 	}
-	return truncateProcessText(strings.Join(trimmed, "\n\n"))
+	if len(trimmed) == 0 {
+		return ""
+	}
+	var text strings.Builder
+	text.WriteString(trimmed[0])
+	for i := 1; i < len(trimmed); i++ {
+		if processEntryEndsList(trimmed[i-1]) {
+			text.WriteString("\n\n")
+		} else {
+			text.WriteByte('\n')
+		}
+		text.WriteString(trimmed[i])
+	}
+	return truncateProcessText(text.String())
+}
+
+func processEntryEndsList(entry string) bool {
+	lines := strings.Split(strings.TrimRight(entry, "\r\n"), "\n")
+	if len(lines) == 0 {
+		return false
+	}
+	return isMarkdownListStart(strings.TrimSpace(lines[len(lines)-1]))
 }
 
 func (s *promptCardStream) processPanelTextLocked() string {

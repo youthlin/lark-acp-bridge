@@ -69,7 +69,14 @@ func isMarkdownBlockStart(line string) bool {
 	if strings.HasPrefix(line, "#") || strings.HasPrefix(line, ">") || strings.HasPrefix(line, "|") {
 		return true
 	}
-	if strings.HasPrefix(line, "- ") || strings.HasPrefix(line, "* ") || strings.HasPrefix(line, "+ ") {
+	if isMarkdownListStart(line) {
+		return true
+	}
+	return false
+}
+
+func isMarkdownListStart(line string) bool {
+	if strings.HasPrefix(line, "• ") || strings.HasPrefix(line, "- ") || strings.HasPrefix(line, "* ") || strings.HasPrefix(line, "+ ") {
 		return true
 	}
 	if len(line) >= 3 && line[0] >= '0' && line[0] <= '9' {
