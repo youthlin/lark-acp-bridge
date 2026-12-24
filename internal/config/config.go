@@ -58,6 +58,8 @@ type BotConfig struct {
 	Meeting MeetingConfig `json:"meeting,omitzero"`
 	// 自动知识沉淀过程展示配置
 	WikiTrace WikiTraceConfig `json:"wiki_trace,omitzero"`
+	// 自动知识沉淀 companion 的统一 agent/model；空值表示跟随来源会话
+	Wiki WikiConfig `json:"wiki,omitzero"`
 }
 
 type TraceConfig struct {
@@ -111,6 +113,11 @@ type MeetingConfig struct {
 type WikiTraceConfig struct {
 	Enabled bool   `json:"enabled,omitempty"`
 	ChatID  string `json:"chat_id,omitempty"`
+}
+
+type WikiConfig struct {
+	Agent string `json:"agent,omitempty"`
+	Model string `json:"model,omitempty"`
 }
 
 type Secret struct {
@@ -639,6 +646,19 @@ func UpdateBotWikiTrace(path, botID string, update func(*WikiTraceConfig)) (Wiki
 	return updated, err
 }
 
+func UpdateBotWiki(path, botID string, update func(*WikiConfig)) (WikiConfig, error) {
+	var updated WikiConfig
+	err := updateBotSubConfig(path, botID, "wiki", &updated, func() bool {
+		if update != nil {
+			update(&updated)
+		}
+		updated.Agent = strings.TrimSpace(updated.Agent)
+		updated.Model = strings.TrimSpace(updated.Model)
+		return updated.Agent != "" || updated.Model != ""
+	})
+	return updated, err
+}
+
 func UpdateBotTrace(path, botID string, update func(*TraceConfig)) (TraceConfig, error) {
 	updated := defaultTraceConfig()
 	err := updateBotSubConfig(path, botID, "trace", &updated, func() bool {
@@ -1102,6 +1122,8 @@ func normalize(cfg *Config) error {
 		bot.Meeting.RecipientOpenID = strings.TrimSpace(bot.Meeting.RecipientOpenID)
 		bot.Meeting.TraceChatID = strings.TrimSpace(bot.Meeting.TraceChatID)
 		bot.WikiTrace.ChatID = strings.TrimSpace(bot.WikiTrace.ChatID)
+		bot.Wiki.Agent = strings.TrimSpace(bot.Wiki.Agent)
+		bot.Wiki.Model = strings.TrimSpace(bot.Wiki.Model)
 		bot.AppSecret.normalize()
 		cfg.Bots[i] = bot
 	}

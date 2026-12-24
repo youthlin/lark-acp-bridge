@@ -253,6 +253,8 @@ var slashRoutedCommandTable = []slashCommandSpec{
 		name: "/wiki",
 		helpLines: []string{
 			"/wiki on|off|status|lint|upgrade|interval <duration> - 管理当前聊天的自动知识沉淀和一致性检查",
+			"/wiki agent [name|auto] - 查询或统一设置 bot 的知识沉淀 agent；auto 恢复跟随来源",
+			"/wiki model [name|value|auto] - 查询或设置统一 wiki agent 的模型，auto 清除覆盖",
 			"/wiki trace on|off|new - 管理当前 bot 的自动知识沉淀过程卡片",
 		},
 		run: func(s *Service, ctx context.Context, text string, msg feishu.Message) string {

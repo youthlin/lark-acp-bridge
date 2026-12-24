@@ -246,7 +246,12 @@ func (c *wikiCoordinator) runSource(ctx context.Context, sourceID string) error 
 	if rangeInfo.ToSeq <= source.CommittedSeq {
 		return nil
 	}
-	job := wikiJob{SourceSessionID: sourceID, FromSeq: source.CommittedSeq, ToSeq: rangeInfo.ToSeq, AgentName: source.AgentName}
+	job := wikiJob{
+		SourceSessionID: sourceID,
+		FromSeq:         source.CommittedSeq,
+		ToSeq:           rangeInfo.ToSeq,
+		AgentName:       wikiAgentNameForSource(c.service.wikiConfigForBot(c.botID), source.AgentName),
+	}
 	c.mu.Lock()
 	c.runningJob = job
 	c.mu.Unlock()
@@ -287,6 +292,10 @@ func (c *wikiCoordinator) runCompanionPrompt(ctx context.Context, source Session
 	if err != nil {
 		return acp.PromptResult{}, err
 	}
+	companion, err = c.applyConfiguredWikiModel(ctx, companion, agent, runtime)
+	if err != nil {
+		return acp.PromptResult{}, fmt.Errorf("应用 wiki model 配置: %w", err)
+	}
 	c.service.markWikiStarted(source.Key)
 	prompt := wikiCompanionPrompt(c.workspace, tracePath, job)
 	observer := c.service.wikiTraceObserverForJob(source, companion, job)
@@ -298,6 +307,9 @@ func (c *wikiCoordinator) runCompanionPrompt(ctx context.Context, source Session
 	}
 	if errors.Is(err, errACPSessionUnavailable) {
 		companion, runtime, err = c.createCompanionSession(ctx, agent, job.AgentName)
+		if err == nil {
+			companion, err = c.applyConfiguredWikiModel(ctx, companion, agent, runtime)
+		}
 		if err == nil {
 			observer.setStreamSession(ctx, companion)
 			recorder = newTraceRecorderWithMessageID(c.trace, companion, prompt, wikiJobTraceMessageID(job))
@@ -316,6 +328,9 @@ func (c *wikiCoordinator) companionSession(ctx context.Context, agent config.Age
 	companion := c.state.snapshot().Companions[agentName]
 	if strings.TrimSpace(companion.ACPSessionID) == "" {
 		return c.createCompanionSession(ctx, agent, agentName)
+	}
+	if companion.AgentName == "" {
+		companion.AgentName = agentName
 	}
 	return wikiCompanionSession(c.botID, c.workspace, companion), runtime, nil
 }

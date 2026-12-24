@@ -39,6 +39,7 @@ type acpRuntime interface {
 	Steer(ctx context.Context, session Session, agent config.AgentConfig, text string) (acp.SteeringResult, error)
 	CancelSession(ctx context.Context, key runtimeKey, session Session, agent config.AgentConfig) error
 	SetConfigOption(ctx context.Context, session Session, agent config.AgentConfig, configID string, value any) ([]acp.SessionConfigOption, error)
+	SetConfigOptionWithRuntimeKey(ctx context.Context, key runtimeKey, session Session, agent config.AgentConfig, configID string, value any) ([]acp.SessionConfigOption, error)
 	SetMode(ctx context.Context, session Session, agent config.AgentConfig, modeID string) error
 	SubscribeUpdates(key SessionKey, handler acp.UpdateHandler) func()
 	TransitionCurrentSession(key SessionKey, expectedSessionID string, transition func() (Session, bool, error)) (Session, bool, error)
@@ -829,7 +830,11 @@ func (r *runtimeManager) CancelSession(ctx context.Context, key runtimeKey, sess
 }
 
 func (r *runtimeManager) SetConfigOption(ctx context.Context, session Session, agent config.AgentConfig, configID string, value any) ([]acp.SessionConfigOption, error) {
-	client, release, err := r.clientForRuntimeSession(ctx, currentRuntimeKey(session.Key), session, agent)
+	return r.SetConfigOptionWithRuntimeKey(ctx, currentRuntimeKey(session.Key), session, agent, configID, value)
+}
+
+func (r *runtimeManager) SetConfigOptionWithRuntimeKey(ctx context.Context, key runtimeKey, session Session, agent config.AgentConfig, configID string, value any) ([]acp.SessionConfigOption, error) {
+	client, release, err := r.clientForRuntimeSession(ctx, key, session, agent)
 	if err != nil {
 		return nil, err
 	}

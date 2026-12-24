@@ -101,6 +101,10 @@ func (s *Service) handleWikiCommand(ctx context.Context, text string, msg feishu
 		return s.wikiStatus(msg, chat)
 	case "trace":
 		return s.handleWikiTraceCommand(ctx, fields, msg)
+	case "agent":
+		return s.handleWikiAgentCommand(ctx, fields, msg)
+	case "model":
+		return s.handleWikiModelCommand(ctx, text, fields, msg)
 	case "lint":
 		return s.runWikiLint(ctx, msg)
 	case "upgrade":
@@ -142,7 +146,7 @@ func isWikiUpgradeCommand(text string) bool {
 }
 
 func wikiCommandUsage() string {
-	return "可用命令：/wiki on、/wiki off、/wiki status、/wiki lint、/wiki upgrade、/wiki interval <duration> 或 /wiki trace on|off|new。"
+	return "可用命令：/wiki on、/wiki off、/wiki status、/wiki lint、/wiki upgrade、/wiki interval <duration>、/wiki agent [name|auto]、/wiki model [name|value|auto] 或 /wiki trace on|off|new。"
 }
 
 func parseWikiInterval(raw string) (time.Duration, error) {
@@ -221,6 +225,12 @@ func (s *Service) wikiStatus(msg feishu.Message, chat ChatConfig) string {
 		lines = append(lines, "状态：尚未触发")
 	}
 	if bot, ok := s.botConfig(msg.BotID); ok {
+		agent := wikiAgentNameForSource(bot.Wiki, "")
+		if agent == "" {
+			agent = "跟随来源会话"
+		}
+		model := firstNonEmpty(strings.TrimSpace(bot.Wiki.Model), "未单独设置")
+		lines = append(lines, "统一 wiki agent："+agent, "wiki model："+model)
 		if s.wikiCoordinator(msg.BotID) == nil {
 			lines = append(lines, "告警：本地 trace 未启用，自动知识沉淀不会运行")
 		}

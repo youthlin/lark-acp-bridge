@@ -337,6 +337,7 @@ github.com/larksuite/oapi-sdk-go/v3
 - `/session resume <index>`：把 `/session list` 中第 `index` 项恢复为当前会话；普通群和私聊恢复到当前 chat，话题群恢复到当前话题。
 - `/session title <title>`：设置当前 ACP 会话标题，便于 `/session list` 区分。
 - `/wiki on`、`/wiki off`、`/wiki status`、`/wiki lint`、`/wiki upgrade`、`/wiki interval <duration>`：管理当前会话的自动知识沉淀；可主动检查 workspace 知识库一致性，也可把当前内置 wiki 维护规则和内置 workspace skill 同步到已有 workspace。`/wiki lint` 会异步执行，并像普通 prompt 一样用流式卡片展示处理过程和结果。`duration` 支持 `5m`、`30s`，纯数字按分钟理解。
+- `/wiki agent [name|auto]`、`/wiki model [name|value|auto]`：owner-only，管理当前 bot 自动知识沉淀 companion 的统一 agent/model。未配置 `wiki.agent` 时跟随来源会话；设置后所有来源共用该 agent 的 companion，`auto` 恢复跟随并清除统一 model。切换 agent 会清除不兼容的旧 model value。`/wiki model` 要求先设置统一 agent，不带参数时列出当前值和可选模型；可用模型 `name` 选择后保存 ACP 稳定 value，`auto` 只清除 model 覆盖。配置写入 `bots[].wiki.agent/model`，下一次 wiki 执行时应用，无需重启；`/wiki lint` 仍使用当前聊天会话，不受该后台 companion 配置影响。
 - `/wiki trace on|off|new`：管理当前 bot 的自动知识沉淀过程卡片（owner only）。`on` 将当前群设为目的地，`new` 新建专用话题群；卡片会按目的群 `/show` 配置展示后台反思执行过程。
 - `/meeting on|off|status`、`/meeting trace on|off`：仅 bot owner 可用。管理静默会议助手和会议整理过程展示；`/meeting trace on` 会把当前聊天设为过程卡片目的地，`off` 只拒绝新邀请，不中断正在整理的会议。纪要卡片固定私聊发送给 `meeting.recipient_open_id`，未配置且只有一个 owner 时自动使用该 owner。
 - `/queue <prompt>`：把提示词暂存到当前会话的内存队列，不打断正在运行的用户任务；当前任务自然结束后按 FIFO 顺序逐条执行，结果会主动回复到原消息上下文。当前没有运行任务时会立即异步执行队列内容。

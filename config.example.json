@@ -27,6 +27,10 @@
       "wiki_trace": {
         "enabled": false,
         "chat_id": ""
+      },
+      "wiki": {
+        "agent": "",
+        "model": ""
       }
     }
   ],

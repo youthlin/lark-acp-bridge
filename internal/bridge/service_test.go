@@ -632,6 +632,7 @@ type fakeCancelCall struct {
 }
 
 type fakeConfigCall struct {
+	Runtime  runtimeKey
 	Session  Session
 	ConfigID string
 	Value    any
@@ -873,10 +874,14 @@ func (f *fakeRuntime) nextCallSeqLocked() int {
 }
 
 func (f *fakeRuntime) SetConfigOption(ctx context.Context, session Session, agent config.AgentConfig, configID string, value any) ([]acp.SessionConfigOption, error) {
+	return f.SetConfigOptionWithRuntimeKey(ctx, currentRuntimeKey(session.Key), session, agent, configID, value)
+}
+
+func (f *fakeRuntime) SetConfigOptionWithRuntimeKey(ctx context.Context, key runtimeKey, session Session, agent config.AgentConfig, configID string, value any) ([]acp.SessionConfigOption, error) {
 	session.Key = normalizeSessionKey(session.Key)
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.configCalls = append(f.configCalls, fakeConfigCall{Session: session, ConfigID: configID, Value: value})
+	f.configCalls = append(f.configCalls, fakeConfigCall{Runtime: normalizeRuntimeKey(key), Session: session, ConfigID: configID, Value: value})
 	if len(f.configOptions) > 0 {
 		return append([]acp.SessionConfigOption(nil), f.configOptions...), nil
 	}
