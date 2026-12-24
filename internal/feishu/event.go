@@ -74,7 +74,7 @@ func (a *Adapter) handleMessage(ctx context.Context, event *larkim.P2MessageRece
 		if reply == "" {
 			return nil
 		}
-		if err := a.SendText(ctx, msg, reply); err != nil {
+		if err := a.sendIncomingReply(ctx, msg, reply); err != nil {
 			return fmt.Errorf("回复飞书消息: %w", err)
 		}
 		slog.InfoContext(ctx, "回复飞书消息成功")
@@ -88,11 +88,44 @@ func (a *Adapter) handleMessage(ctx context.Context, event *larkim.P2MessageRece
 	if reply == "" {
 		return nil
 	}
-	if err := a.SendText(ctx, msg, reply); err != nil {
+	if err := a.sendIncomingReply(ctx, msg, reply); err != nil {
 		return fmt.Errorf("回复飞书消息: %w", err)
 	}
 	slog.InfoContext(ctx, "回复飞书消息成功")
 	return nil
+}
+
+// sendIncomingReply 保持斜杠命令为纯文本，避免命令回显中的图片示例被当成真实附件。
+// 普通 ACP 回复仍走 Markdown 渲染和本地图片上传。
+func (a *Adapter) sendIncomingReply(ctx context.Context, msg Message, text string) error {
+	if isSlashCommandMessage(msg) {
+		_, err := a.SendTextMessage(ctx, msg, text)
+		return err
+	}
+	return a.SendText(ctx, msg, text)
+}
+
+func isSlashCommandMessage(msg Message) bool {
+	text := strings.TrimSpace(msg.Text)
+	if text == "" {
+		return false
+	}
+	for _, mention := range msg.Mentions {
+		name := strings.TrimSpace(mention.Name)
+		if name == "" {
+			continue
+		}
+		prefix := "@" + name
+		if !strings.HasPrefix(text, prefix) {
+			continue
+		}
+		remainder := strings.TrimSpace(text[len(prefix):])
+		if remainder != text && strings.HasPrefix(remainder, "/") {
+			text = remainder
+			break
+		}
+	}
+	return strings.HasPrefix(text, "/")
 }
 
 func (a *Adapter) withMergedForwardContent(ctx context.Context, msg Message) Message {

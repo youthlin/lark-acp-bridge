@@ -140,6 +140,8 @@ $BOT_WORKSPACE/skills/wiki/SKILL.md
 
 新建 workspace 的 `TOOLS.md` 会包含飞书 reaction 工具说明。agent 可在合适时用每轮 `Message Metadata` 的 `message_id` 给原消息添加轻量 reaction 表达态度；这是可选表达，不会作为每轮普通消息的额外 prompt 片段重复注入。
 
+斜杠命令的最终回复使用飞书纯文本，不解析或上传其中的 Markdown 本地图片；普通 ACP 正文和流式卡片仍保留 Markdown/图片渲染。
+
 普通文本会自动创建 ACP 会话；群聊默认需要 at bot 才响应，可用 `@Bot /at off` 为当前 chat 改成免 at 且每条消息都响应，也可用 `@Bot /at off auto` 改成免 at 后自动判断是否响应，私聊始终响应且不支持 `/at` 配置。用户只 at 当前 bot 且不带正文时，会按“用户提及你，但本次无消息内容，请按历史消息，引用上下文回复”作为普通 prompt 发送给 ACP agent。`/new [cwd] [title]` 仍可用于手动重开当前会话、指定 cwd 或指定标题。话题群按话题区分会话，普通群和私聊按整个 chat 复用同一会话。`/new` 未指定标题时会按当前聊天历史生成 `session#N`；它只回复会话创建结果和当前 mode/model，不额外发送 prompt。下一条普通文本会携带 workspace 上下文一起作为 `session/prompt` 发给 ACP agent。
 
 初始化说明会要求 ACP agent 一次性询问用户：

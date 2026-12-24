@@ -143,6 +143,34 @@ func TestScheduleOutputsExposeMissedRunPolicy(t *testing.T) {
 	}
 }
 
+func TestScheduleListAndStatusPreserveImageExampleInPrompt(t *testing.T) {
+	workspace := t.TempDir()
+	cfg := config.Config{Bots: []config.BotConfig{{ID: "bot-a", Workspace: workspace, OwnerOpenIDs: []string{testOwnerOpenID}}}}
+	svc := NewService(cfg, NewSessionStore(filepath.Join(workspace, "sessions.json")))
+	store := svc.scheduledTaskStoreForBotID("bot-a")
+	task := ScheduledTask{
+		ID:        "task-image-example",
+		BotID:     "bot-a",
+		Enabled:   false,
+		Spec:      "0 7 * * *",
+		AgentName: "traex",
+		Cwd:       workspace,
+		Prompt:    "只展示示例 ![](/path/to/img)，不要上传。",
+	}
+	if _, err := store.Upsert(task); err != nil {
+		t.Fatalf("Upsert() error = %v", err)
+	}
+	msg := feishu.Message{BotID: "bot-a", ChatID: "oc_chat", ChatType: "p2p", SenderID: testOwnerOpenID}
+	for name, reply := range map[string]string{
+		"list":   svc.handleScheduleCommand(context.Background(), "/schedule list", msg),
+		"status": svc.handleScheduleCommand(context.Background(), "/schedule status "+task.ID, msg),
+	} {
+		if !strings.Contains(reply, "![](/path/to/img)") {
+			t.Fatalf("%s reply = %q, want original image example retained", name, reply)
+		}
+	}
+}
+
 func TestHandleScheduleCommandAddCronSpec(t *testing.T) {
 	workspace := t.TempDir()
 	cwd := t.TempDir()

@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -15,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	lark "github.com/larksuite/oapi-sdk-go/v3"
 	larkim "github.com/larksuite/oapi-sdk-go/v3/service/im/v1"
 
 	"github.com/youthlin/lark-acp-bridge/internal/config"
@@ -341,6 +344,60 @@ func TestResolveOwnerOpenIDsLeavesEmptyWhenLookupFails(t *testing.T) {
 	}
 	if len(adapter.cfg.OwnerOpenIDs) != 0 {
 		t.Fatalf("OwnerOpenIDs = %#v, want empty after failed lookup", adapter.cfg.OwnerOpenIDs)
+	}
+}
+
+func TestIsSlashCommandMessageRecognizesLeadingBotMention(t *testing.T) {
+	tests := []struct {
+		name string
+		msg  Message
+		want bool
+	}{
+		{name: "direct", msg: Message{Text: "/schedule list"}, want: true},
+		{name: "bot mention", msg: Message{Text: "@智能助手 /schedule list", Mentions: []Mention{{Name: "智能助手", Type: "bot"}}}, want: true},
+		{name: "ordinary text", msg: Message{Text: "请看 /schedule list 为什么无响应"}, want: false},
+		{name: "empty", msg: Message{}, want: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := isSlashCommandMessage(tt.msg); got != tt.want {
+				t.Fatalf("isSlashCommandMessage() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestSendIncomingReplyUsesPlainTextForSlashCommand(t *testing.T) {
+	var reply struct {
+		MsgType string `json:"msg_type"`
+		Content string `json:"content"`
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
+		switch {
+		case strings.Contains(request.URL.Path, "tenant_access_token"):
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"code":0,"msg":"ok","tenant_access_token":"test-token","expire":7200}`))
+		case request.URL.Path == "/open-apis/im/v1/messages/om_source/reply":
+			if err := json.NewDecoder(request.Body).Decode(&reply); err != nil {
+				t.Errorf("decode reply body: %v", err)
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"code":0,"msg":"ok","data":{"message_id":"om_reply","chat_id":"oc_chat","msg_type":"text"}}`))
+		default:
+			http.NotFound(w, request)
+		}
+	}))
+	defer server.Close()
+	adapter := &Adapter{client: lark.NewClient("cli_test", "secret", lark.WithOpenBaseUrl(server.URL))}
+	text := "任务 prompt：![](/path/to/img)"
+	if err := adapter.sendIncomingReply(context.Background(), Message{MessageID: "om_source", Text: "/schedule list"}, text); err != nil {
+		t.Fatalf("sendIncomingReply() error = %v", err)
+	}
+	if reply.MsgType != "text" {
+		t.Fatalf("msg_type = %q, want text", reply.MsgType)
+	}
+	if reply.Content != `{"text":"任务 prompt：![](/path/to/img)"}` {
+		t.Fatalf("content = %q, want unmodified plain text", reply.Content)
 	}
 }
 
